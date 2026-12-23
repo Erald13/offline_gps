@@ -3,6 +3,11 @@ title = Offline GPS
 package.name = offlinegps
 package.domain = org.example
 version = 0.1.0
+icon.filename = %(source.dir)s/assets/icons/icon.png
+icon.adaptive_foreground.filename = %(source.dir)s/assets/icons/icon_fg.png
+icon.adaptive_background.filename = %(source.dir)s/assets/icons/icon_bg.png
+presplash.filename = %(source.dir)s/assets/icons/presplash.png
+android.presplash_color = #091C30
 
 # main.py lives in app/
 source.dir = app
