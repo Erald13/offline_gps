@@ -23,6 +23,12 @@ class TileCache:
         self._cache: OrderedDict[tuple[int, int, int], bytes] = OrderedDict()
         self._lock = threading.RLock()
         self._db: Optional[sqlite3.Connection] = None
+        # country overview, used where the selected pack has no tile
+        self._overview: Optional[sqlite3.Connection] = None
+        overview = DEFAULT_DIR / "philippines.mbtiles"
+        if overview.exists():
+            self._overview = sqlite3.connect(
+                overview.as_uri() + "?mode=ro", uri=True, check_same_thread=False)
         if mbtiles:
             self.open(mbtiles)
 
@@ -56,7 +62,9 @@ class TileCache:
         with self._lock:
             data = self._cache.get(key)
             if data is None:
-                data = self._from_mbtiles(*key) or self._from_folder(*key)
+                data = (self._from_mbtiles(self._db, *key)
+                        or self._from_mbtiles(self._overview, *key)
+                        or self._from_folder(*key))
                 if data is None:
                     return self.placeholder(*key)  # not cached: packs may arrive
                 self._cache[key] = data
@@ -65,11 +73,11 @@ class TileCache:
                 self._cache.popitem(last=False)
             return data
 
-    def _from_mbtiles(self, z: int, x: int, y: int) -> Optional[bytes]:
-        if self._db is None:
+    def _from_mbtiles(self, db, z: int, x: int, y: int) -> Optional[bytes]:
+        if db is None:
             return None
         try:
-            row = self._db.execute(
+            row = db.execute(
                 "SELECT tile_data FROM tiles WHERE zoom_level=? AND "
                 "tile_column=? AND tile_row=?",
                 (z, x, 2 ** z - 1 - y)).fetchone()  # MBTiles rows are TMS

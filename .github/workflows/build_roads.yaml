@@ -1,0 +1,25 @@
+name: Build road map
+on:
+  workflow_dispatch:
+    inputs:
+      bbox:
+        description: "south,west,north,east"
+        required: true
+        default: "14.40,120.90,14.78,121.15"
+jobs:
+  roads:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "osmium>=3.7" "pillow>=10.1"
+      - run: curl -fL -o ph.osm.pbf https://download.geofabrik.de/asia/philippines-latest.osm.pbf
+      - run: python tools/make_road_map.py ph.osm.pbf 0_roads.mbtiles "$BBOX"
+        env:
+          BBOX: ${{ inputs.bbox }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-map
+          path: 0_roads.mbtiles

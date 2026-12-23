@@ -23,7 +23,7 @@ def _merc(lat: float, lon: float) -> tuple[float, float]:
 
 
 class MapCanvas(StencilView):
-    MIN_ZOOM, MAX_ZOOM = 2, 19
+    MIN_ZOOM, MAX_ZOOM = 4, 16
 
     def __init__(self, tiles, **kw):
         super().__init__(**kw)
