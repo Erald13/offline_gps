@@ -13,6 +13,30 @@ os.environ.setdefault("KIVY_NO_ARGS", "1")
 IS_ANDROID = "ANDROID_ARGUMENT" in os.environ
 
 
+def fix_metrics() -> str:
+    """Give Kivy a valid screen density. Must run before Kivy is imported."""
+    if not IS_ANDROID:
+        return "desktop"
+    density, font_scale = 0.0, 1.0
+    try:
+        from jnius import autoclass
+        activity = autoclass("org.kivy.android.PythonActivity").mActivity
+        resources = activity.getResources()
+        display = resources.getDisplayMetrics()
+        density = display.density or display.widthPixels / 360
+        font_scale = resources.getConfiguration().fontScale or 1.0
+    except Exception:
+        traceback.print_exc()
+    density = density if density > 0 else 3.0  # typical for a 1080 px phone
+    os.environ["KIVY_METRICS_DENSITY"] = str(density)
+    os.environ["KIVY_METRICS_FONTSCALE"] = str(font_scale)
+    os.environ["KIVY_DPI"] = str(160 * density)
+    return f"density {density}, font scale {font_scale}"
+
+
+METRICS = fix_metrics()
+
+
 def files_dir() -> Path:
     """Writable folder; on Android it is Android/data/<package>/files."""
     if IS_ANDROID:
@@ -116,7 +140,9 @@ threading.excepthook = lambda a: report_crash(
 
 def main() -> None:
     step("python started")
-    if PREVIOUS:
+    step(METRICS)
+    if "Traceback" in PREVIOUS or (
+            PREVIOUS and "still drawing" not in PREVIOUS):
         show_error("From the last run:\n" + PREVIOUS)
     from kivy.app import App
     from kivy.base import ExceptionHandler, ExceptionManager

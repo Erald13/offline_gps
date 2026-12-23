@@ -40,7 +40,10 @@ theme = Theme()
 
 def scale() -> float:
     """Shrink slightly on screens narrower than 360 dp."""
-    return max(0.85, min(1.0, Window.width / dp(360)))
+    reference = dp(360)
+    if reference <= 0:
+        return 1.0
+    return max(0.85, min(1.0, Window.width / reference))
 
 
 def sdp(v: float) -> float:
