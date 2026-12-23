@@ -28,6 +28,51 @@ def files_dir() -> Path:
 FILES = files_dir()
 LOG_FILE = FILES / "gps_crash.log"
 _last_report = ""
+_popup = _popup_label = None
+
+
+def take_previous_log() -> str:
+    """Return the end of the last run's log, then archive it."""
+    try:
+        text = LOG_FILE.read_text(encoding="utf-8", errors="replace")[-4000:]
+        LOG_FILE.replace(LOG_FILE.with_suffix(".old.log"))
+        return text
+    except OSError:
+        return ""
+
+
+PREVIOUS = take_previous_log()
+
+
+def show_error(text: str) -> None:
+    """Show a traceback on screen. Must run on the Kivy main thread."""
+    global _popup, _popup_label
+    try:
+        if _popup is None:
+            from kivy.metrics import dp, sp
+            from kivy.uix.boxlayout import BoxLayout
+            from kivy.uix.button import Button
+            from kivy.uix.label import Label
+            from kivy.uix.modalview import ModalView
+            from kivy.uix.scrollview import ScrollView
+
+            _popup = ModalView(auto_dismiss=False, size_hint=(0.96, 0.86))
+            box = BoxLayout(orientation="vertical", padding=dp(8))
+            _popup_label = Label(font_size=sp(12), size_hint_y=None)
+            _popup_label.bind(
+                width=lambda w, v: setattr(w, "text_size", (v, None)),
+                texture_size=lambda w, v: setattr(w, "height", v[1]))
+            scroll = ScrollView()
+            scroll.add_widget(_popup_label)
+            close = Button(text="Close", size_hint_y=None, height=dp(48))
+            close.bind(on_release=lambda *_: _popup.dismiss())
+            box.add_widget(scroll)
+            box.add_widget(close)
+            _popup.add_widget(box)
+        _popup_label.text = text[-4000:]
+        _popup.open()
+    except Exception:
+        traceback.print_exc()
 
 
 def report_crash(kind, value, tb, where: str = "runtime") -> None:
@@ -48,6 +93,9 @@ def report_crash(kind, value, tb, where: str = "runtime") -> None:
             handle.write(entry)
     except OSError:
         pass
+    if "kivy.clock" in sys.modules:
+        from kivy.clock import Clock
+        Clock.schedule_once(lambda _dt: show_error(entry), 0)
 
 
 class CrashLogHandler(logging.Handler):
@@ -86,8 +134,7 @@ def main() -> None:
             if isinstance(exc, KeyboardInterrupt):
                 return ExceptionManager.RAISE
             app = App.get_running_app()
-            if app and getattr(app, "hud", None):
-                app.hud.set_status("Error saved to gps_crash.log")
+            if app:
                 return ExceptionManager.PASS
             return ExceptionManager.RAISE
 
@@ -105,8 +152,7 @@ def main() -> None:
                 return self._build()
             except Exception:
                 report_crash(*sys.exc_info(), where="startup")
-                return Label(text=f"Startup failed. See:\n{LOG_FILE}",
-                             halign="center")
+                return Label(text="Startup failed")
 
         def _build(self):
             self.maps_dir = FILES / "maps"
@@ -133,6 +179,8 @@ def main() -> None:
             Window.clearcolor = theme.color("bg")
 
         def on_start(self):
+            if PREVIOUS:
+                show_error("From the last run:\n" + PREVIOUS)
             if self.gps:
                 self.ensure_gps(ask=True)
 
@@ -239,4 +287,11 @@ if __name__ == "__main__":
         main()
     except Exception:
         report_crash(*sys.exc_info(), where="startup")
-        raise
+        from kivy.app import App
+        from kivy.uix.widget import Widget
+
+        class ErrorApp(App):
+            def build(self):
+                return Widget()
+
+        ErrorApp().run()  # the scheduled traceback appears here
