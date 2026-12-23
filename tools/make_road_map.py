@@ -1,15 +1,16 @@
-"""usage: make_road_map.py input.osm.pbf output.mbtiles south,west,north,east"""
+"""usage: make_road_map.py input.osm.pbf output.mbtiles south,west,north,east [maxzoom]"""
 import io, math, sqlite3, sys
 from collections import defaultdict
 from pathlib import Path
 import osmium
 from PIL import Image, ImageDraw, ImageFont
 
-SIZE, ZOOMS = 512, range(11, 17)
+SIZE = 512
+ZOOMS = range(11, (int(sys.argv[4]) if len(sys.argv) > 4 else 16) + 1)
 src, out = sys.argv[1], Path(sys.argv[2])
 south, west, north, east = map(float, sys.argv[3].split(","))
-if not (south < north and west < east) or (north - south) * (east - west) > 1:
-    sys.exit("Use south,west,north,east covering at most 1 square degree")
+if not (south < north and west < east) or (north - south) * (east - west) > 4:
+    sys.exit("Use south,west,north,east covering at most 4 square degrees")
 
 MAJOR = {"motorway": (245, 140, 70), "trunk": (250, 165, 80),
          "primary": (252, 195, 90), "secondary": (250, 225, 120),
