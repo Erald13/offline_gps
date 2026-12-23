@@ -198,6 +198,8 @@ def main() -> None:
                     break
             self.store = TrackStore(str(Path(self.user_data_dir) / "tracks.db"))
             self.map = MapCanvas(self.tiles)
+            self.map.center_on(12.5, 122.0)  # open on the whole Philippines
+            self.map.zoom = 5
             self.map.set_waypoints(
                 [(p.lat, p.lon) for _, p in self.store.waypoints()])
             self.hud = HudOverlay(self.map, self.toggle_record,
