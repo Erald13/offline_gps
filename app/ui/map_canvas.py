@@ -141,11 +141,11 @@ class MapCanvas(StencilView):
                 PushMatrix()
                 Rotate(angle=-self.heading, origin=(x, y))
                 Color(1, 1, 1, 1)
-                Triangle(points=[x, y + dp(22), x - dp(15), y - dp(16),
-                                 x + dp(15), y - dp(16)])
+                Triangle(points=[x, y + dp(9), x - dp(6.5), y - dp(6.5),
+                                 x + dp(6.5), y - dp(6.5)])
                 Color(*theme.color("track"))
-                Triangle(points=[x, y + dp(16), x - dp(10), y - dp(12),
-                                 x + dp(10), y - dp(12)])
+                Triangle(points=[x, y + dp(6.5), x - dp(4), y - dp(4.5),
+                                 x + dp(4), y - dp(4.5)])
                 PopMatrix()
 
     def _pin(self, m, token):
