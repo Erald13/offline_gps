@@ -26,13 +26,13 @@ class Sheet(ModalView):
         head.add_widget(Text("text", 20, text=title, bold=True))
         head.add_widget(Btn("Close", self.dismiss, size_hint_x=None, width=sdp(80)))
         self.message = Text("accent", 13, size_hint_y=None, height=sdp(24))
-        self.top = BoxLayout(orientation="vertical", size_hint_y=None, spacing=g)
-        self.top.bind(minimum_height=self.top.setter("height"))
+        self.header_area = BoxLayout(orientation="vertical", size_hint_y=None, spacing=g)
+        self.header_area.bind(minimum_height=self.header_area.setter("height"))
         self.rows = BoxLayout(orientation="vertical", size_hint_y=None, spacing=g)
         self.rows.bind(minimum_height=self.rows.setter("height"))
         scroll = ScrollView()
         scroll.add_widget(self.rows)
-        for w in (head, self.top, self.message, scroll):
+        for w in (head, self.header_area, self.message, scroll):
             card.add_widget(w)
         outer.add_widget(card)
         self.add_widget(outer)
@@ -56,8 +56,8 @@ class WaypointsSheet(Sheet):
         self.store, self.position, self.map = store, position, map_widget
         self.name = TextInput(hint_text="Waypoint name", multiline=False,
                               size_hint_y=None, height=sdp(TOUCH))
-        self.top.add_widget(self.name)
-        self.top.add_widget(Btn("Save current location", self._add, "accent",
+        self.header_area.add_widget(self.name)
+        self.header_area.add_widget(Btn("Save current location", self._add, "accent",
                                 size_hint_y=None, height=sdp(TOUCH)))
         self.refresh()
 
@@ -129,7 +129,7 @@ class MapPacksSheet(Sheet):
                      ("Use", lambda p=path: self._use(p)))
         if not packs:
             self.row("No map packs found", "Copy .mbtiles files to the app's maps folder")
-        self.top.add_widget(Text("muted", 12, text=str(maps_dir), shorten=False,
+        self.header_area.add_widget(Text("muted", 12, text=str(maps_dir), shorten=False,
                                  size_hint_y=None, height=sdp(48)))
 
     @staticmethod
