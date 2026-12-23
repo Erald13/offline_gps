@@ -28,9 +28,6 @@ def files_dir() -> Path:
 FILES = files_dir()
 LOG_FILE = FILES / "gps_crash.log"
 _last_report = ""
-_popup = _popup_label = None
-
-
 def take_previous_log() -> str:
     """Return the end of the last run's log, then archive it."""
     try:
@@ -45,34 +42,42 @@ PREVIOUS = take_previous_log()
 
 
 def show_error(text: str) -> None:
-    """Show a traceback on screen. Must run on the Kivy main thread."""
-    global _popup, _popup_label
+    """Show text in a native Android dialog, independent of Kivy drawing."""
+    if not IS_ANDROID:
+        return  # the console already has it
     try:
-        if _popup is None:
-            from kivy.metrics import dp, sp
-            from kivy.uix.boxlayout import BoxLayout
-            from kivy.uix.button import Button
-            from kivy.uix.label import Label
-            from kivy.uix.modalview import ModalView
-            from kivy.uix.scrollview import ScrollView
+        from android.runnable import run_on_ui_thread
+        from jnius import autoclass, cast
 
-            _popup = ModalView(auto_dismiss=False, size_hint=(0.96, 0.86))
-            box = BoxLayout(orientation="vertical", padding=dp(8))
-            _popup_label = Label(font_size=sp(12), size_hint_y=None)
-            _popup_label.bind(
-                width=lambda w, v: setattr(w, "text_size", (v, None)),
-                texture_size=lambda w, v: setattr(w, "height", v[1]))
-            scroll = ScrollView()
-            scroll.add_widget(_popup_label)
-            close = Button(text="Close", size_hint_y=None, height=dp(48))
-            close.bind(on_release=lambda *_: _popup.dismiss())
-            box.add_widget(scroll)
-            box.add_widget(close)
-            _popup.add_widget(box)
-        _popup_label.text = text[-4000:]
-        _popup.open()
+        def chars(value):
+            return cast("java.lang.CharSequence",
+                        autoclass("java.lang.String")(value))
+
+        @run_on_ui_thread
+        def open_dialog():
+            try:
+                activity = autoclass("org.kivy.android.PythonActivity").mActivity
+                builder = autoclass("android.app.AlertDialog$Builder")(activity)
+                builder.setTitle(chars("Offline GPS log"))
+                builder.setMessage(chars(text[-4000:]))
+                builder.setPositiveButton(chars("Close"), None)
+                builder.show()
+            except Exception:
+                traceback.print_exc()
+
+        open_dialog()
     except Exception:
         traceback.print_exc()
+
+
+def step(name: str) -> None:
+    """Record progress so a freeze or native crash can be located."""
+    try:
+        FILES.mkdir(parents=True, exist_ok=True)
+        with LOG_FILE.open("a", encoding="utf-8") as handle:
+            handle.write(f"step: {name}\n")
+    except OSError:
+        pass
 
 
 def report_crash(kind, value, tb, where: str = "runtime") -> None:
@@ -93,9 +98,7 @@ def report_crash(kind, value, tb, where: str = "runtime") -> None:
             handle.write(entry)
     except OSError:
         pass
-    if "kivy.clock" in sys.modules:
-        from kivy.clock import Clock
-        Clock.schedule_once(lambda _dt: show_error(entry), 0)
+    show_error(entry)
 
 
 class CrashLogHandler(logging.Handler):
@@ -112,6 +115,9 @@ threading.excepthook = lambda a: report_crash(
 
 
 def main() -> None:
+    step("python started")
+    if PREVIOUS:
+        show_error("From the last run:\n" + PREVIOUS)
     from kivy.app import App
     from kivy.base import ExceptionHandler, ExceptionManager
     from kivy.clock import Clock
@@ -126,6 +132,7 @@ def main() -> None:
     from ui.screens import MapPacksSheet, TracksSheet, WaypointsSheet
     from ui.theme import theme
 
+    step("imports ok")
     logging.getLogger().addHandler(CrashLogHandler())
 
     class Handler(ExceptionHandler):
@@ -173,14 +180,15 @@ def main() -> None:
             self.gps = GPSEngine(self.on_fix, self.on_gps_status)
             theme.bind(mode=self.paint_window)
             self.paint_window()
+            step("screen built")
             return self.hud
 
         def paint_window(self, *_):
             Window.clearcolor = theme.color("bg")
 
         def on_start(self):
-            if PREVIOUS:
-                show_error("From the last run:\n" + PREVIOUS)
+            step("app started")
+            Clock.schedule_once(lambda _dt: step("still drawing after 3 s"), 3)
             if self.gps:
                 self.ensure_gps(ask=True)
 
@@ -287,11 +295,5 @@ if __name__ == "__main__":
         main()
     except Exception:
         report_crash(*sys.exc_info(), where="startup")
-        from kivy.app import App
-        from kivy.uix.widget import Widget
-
-        class ErrorApp(App):
-            def build(self):
-                return Widget()
-
-        ErrorApp().run()  # the scheduled traceback appears here
+        time.sleep(30)  # keep the process alive so the dialog can be read
+        raise
