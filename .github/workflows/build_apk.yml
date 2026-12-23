@@ -15,19 +15,52 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/cache@v4
+
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.buildozer
-            ~/.gradle
-          key: buildozer-vivo-gps-${{ hashFiles('buildozer.spec') }}
+            .buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: buildozer-v2-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-v2-${{ hashFiles('buildozer.spec') }}-partial-
+            buildozer-v2-
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf automake autopoint libtool libltdl-dev pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install cython==0.29.36 buildozer==1.5.0
+
       - name: Build Android APK
         run: buildozer -v android debug
+
+      - name: Save build cache
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Save partial cache after a failed build
+        if: failure() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.cache.outputs.cache-primary-key }}-partial-${{ github.run_id }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: offline-gps-vivo-y27-apk
